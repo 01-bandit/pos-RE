@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phase 3 – Data Model Redesign & Migration Plan</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #111; line-height: 1.45; }
+    h1, h2, h3 { margin-bottom: 6px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; font-size: 14px; vertical-align: top; }
+    th { background: #f0f0f0; text-align: left; }
+    code { background: #f7f7f7; padding: 1px 4px; }
+  </style>
+</head>
+<body>
+  <h1>Phase 3 – Data Model Redesign & Migration Plan</h1>
+  <p>Date: 2025-12-06</p>
+
+  <h2>Target Schema (PostgreSQL)</h2>
+  <table>
+    <tr><th>Table</th><th>Key Fields</th><th>Notes</th></tr>
+    <tr><td>users</td><td>id (PK), username, email, password_hash, role (admin/cashier), is_active, created_at</td><td>Backed by Django auth; employees map here; replaces plain-text <code>employeeDatabase.txt</code>.</td></tr>
+    <tr><td>employee_profiles</td><td>id (PK, FK users), full_name, staff_code</td><td>Holds legacy employeeId linkage.</td></tr>
+    <tr><td>items</td><td>id (PK), sku (legacy itemId), name, category, price_cents, stock_qty, is_active</td><td>Splits price to integer cents; adds category; replaces <code>itemDatabase.txt</code>.</td></tr>
+    <tr><td>coupons</td><td>id (PK), code, discount_type (percent/fixed), value, starts_at, ends_at, max_uses, uses</td><td>Supersedes <code>couponNumber.txt</code>; enables validation.</td></tr>
+    <tr><td>sales</td><td>id (PK), cashier_id (FK users), customer_phone, total_cents, tax_cents, created_at</td><td>Replaces free-form lines in <code>saleInvoiceRecord.txt</code>.</td></tr>
+    <tr><td>sale_lines</td><td>id (PK), sale_id (FK), item_id (FK), quantity, unit_price_cents, line_total_cents</td><td>Line-item detail; quantity decrements inventory.</td></tr>
+    <tr><td>rentals</td><td>id (PK), customer_phone, opened_at, closed_at, status, created_by (FK users)</td><td>Tracks rental lifecycle; replaces phone-keyed tuples in <code>rentalDatabase.txt</code>/<code>userDatabase.txt</code>.</td></tr>
+    <tr><td>rental_items</td><td>id (PK), rental_id (FK), item_id (FK), rented_at, due_at, returned_at, returned_flag</td><td>Normalizes repeated rental tuples; supports multi-item rentals.</td></tr>
+    <tr><td>returns</td><td>id (PK), rental_item_id (FK), processed_by (FK users), processed_at, notes</td><td>Explicit return events; replaces <code>returnSale.txt</code>.</td></tr>
+    <tr><td>payments</td><td>id (PK), sale_id (FK), amount_cents, method, reference, captured_at</td><td>Extensible payment logging.</td></tr>
+    <tr><td>audit_logs</td><td>id (PK), actor_id (FK users), action, entity, entity_id, metadata (JSON), created_at</td><td>Replaces <code>employeeLogfile.txt</code>; centralizes auditing.</td></tr>
+  </table>
+
+  <h2>Migration Strategy</h2>
+  <ol>
+    <li>Stage legacy files into raw tables (exact text per file) for traceability.</li>
+    <li>Parse and clean:
+      <ul>
+        <li><code>employeeDatabase.txt</code>: split fields; generate users with hashed passwords (placeholder passwords then force reset).</li>
+        <li><code>itemDatabase.txt</code>: map itemId → items.sku; coerce price to integer cents; set stock_qty.</li>
+        <li><code>couponNumber.txt</code>: seed coupons with fixed amount or percent rule (decision needed).</li>
+        <li><code>rentalDatabase.txt</code>/<code>userDatabase.txt</code>: expand variable tuples into rental + rental_items with returned flags; dedupe repeated lines.</li>
+        <li><code>saleInvoiceRecord.txt</code>: group lines by timestamp block; compute totals; map itemIds to items; populate sales + sale_lines; recompute totals with tax.</li>
+        <li><code>returnSale.txt</code>: attempt to associate lines to rental_items by SKU/time; if ambiguous, log to audit for manual resolution.</li>
+      </ul>
+    </li>
+    <li>Validation & reconciliation:
+      <ul>
+        <li>Inventory check: sum of stock decrements from sales/rentals/returns vs initial quantities.</li>
+        <li>Phone normalization: digits-only, length checks; flag invalid numbers.</li>
+        <li>Date normalization: convert mixed formats to ISO (UTC); set default when missing with audit note.</li>
+      </ul>
+    </li>
+    <li>Load into final tables via Django migrations/fixtures; keep raw staging for audit.</li>
+    <li>Post-load QA: sample cross-check (counts of rentals per phone, top items, coupon usage); reconcile discrepancies.</li>
+  </ol>
+
+  <h2>Data Quality Risks & Mitigations</h2>
+  <ul>
+    <li>Massive duplicate rental lines → dedupe by (phone, item, date, returned_flag) and keep audit trail.</li>
+    <li>Floating-point prices → convert to integer cents; recompute totals to avoid rounding drift.</li>
+    <li>Plain-text passwords → issue reset; assign temporary random passwords during import.</li>
+    <li>Unmapped returns → store as pending exceptions in <code>audit_logs</code> for manual resolution.</li>
+    <li>Temp files (<code>temp*.txt</code>) → ignore for migration unless newer than last sale/rental; log hash and timestamp.</li>
+  </ul>
+
+  <h2>Next Actions</h2>
+  <ul>
+    <li>Define Django models matching the target schema; generate initial migrations.</li>
+    <li>Implement ETL scripts (management commands) to load staging tables from legacy text files.</li>
+    <li>Prepare fixtures for dev/testing (small sanitized sample from legacy data).</li>
+  </ul>
+</body>
+</html>

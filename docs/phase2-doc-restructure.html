@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phase 2 – Document Restructuring & Reverse Engineering (Legacy POS)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #111; line-height: 1.45; }
+    h1, h2, h3 { margin-bottom: 6px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; font-size: 14px; vertical-align: top; }
+    th { background: #f0f0f0; text-align: left; }
+    code { background: #f7f7f7; padding: 1px 4px; }
+    .pill { padding: 2px 8px; border-radius: 10px; font-size: 12px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <h1>Phase 2 – Document Restructuring & Reverse Engineering</h1>
+  <p>Date: 2025-12-06</p>
+  <p>Scope: Extract legacy structure, workflows, and data formats from the Java/text-based POS to feed forward engineering (Django/PostgreSQL). Output is a PDF-style HTML for reporting.</p>
+
+  <h2>Module Inventory (legacy)</h2>
+  <table>
+    <tr><th>Area</th><th>Classes / Files</th><th>Notes</th></tr>
+    <tr><td>Core Auth</td><td><code>POSSystem</code>, <code>Employee</code>, <code>EmployeeManagement</code></td><td>Login checks plain-text passwords from <code>employeeDatabase.txt</code>; logs to <code>employeeLogfile.txt</code>.</td></tr>
+    <tr><td>Sales</td><td><code>PointOfSale</code> (abstract), <code>POS</code> (Sale), <code>POR</code> (Rental), <code>POH</code> (Return)</td><td>Factory-style; handles add/remove item, totals, tax, coupons, temp persistence.</td></tr>
+    <tr><td>Inventory</td><td><code>Inventory</code>, <code>Item</code></td><td>Singleton that reads/writes <code>itemDatabase.txt</code>; quantities decremented per sale/rental.</td></tr>
+    <tr><td>Customer/Rental</td><td><code>Rental</code>, <code>ReturnItem</code>, <code>Management</code></td><td>Operates on <code>userDatabase.txt</code>/<code>rentalDatabase.txt</code> for phone-based rental records.</td></tr>
+    <tr><td>UI</td><td>Interfaces: <code>Login_Interface</code>, <code>Cashier_Interface</code>, <code>Admin_Interface</code>, <code>Transaction_Interface</code>, <code>EnterItem_Interface</code>, <code>Payment_Interface</code>, <code>Register</code>, <code>Add/UpdateEmployee_Interface</code></td><td>Swing-style front end; tightly coupled to file I/O.</td></tr>
+    <tr><td>Build/Binaries</td><td><code>build.xml</code>, <code>manifest.mf</code>, <code>nbproject/</code>, compiled <code>.class</code>, <code>SGTechnologies.jar</code></td><td>Ant/NetBeans; to be retired in Django rewrite.</td></tr>
+    <tr><td>Tests</td><td><code>tests/EmployeeTest.java</code> (only one present)</td><td>Minimal legacy coverage; scenarios must be recreated in new stack.</td></tr>
+  </table>
+
+  <h2>Data File Formats (observed)</h2>
+  <table>
+    <tr><th>File</th><th>Example / Fields</th><th>Issues</th></tr>
+    <tr><td><code>employeeDatabase.txt</code></td><td><code>110001 Admin Harry Larry 1</code><br>Fields: employeeId, role, firstName, lastName, password</td><td>No headers; passwords plain text; mixed spacing.</td></tr>
+    <tr><td><code>itemDatabase.txt</code></td><td><code>1000 Potato 1.0 249</code><br>Fields: itemId, name, unitPrice, quantity</td><td>No currency/precision control; names lack spaces; no categories.</td></tr>
+    <tr><td><code>rentalDatabase.txt</code> / <code>userDatabase.txt</code></td><td>Header then: <code>6096515668 1000,6/30/09,true 1022,6/31/11,true</code><br>Fields: phone, repeated (itemId, date, returnedFlag)</td><td>Space-delimited records; variable-length tuples; date format inconsistent; massive duplicate lines.</td></tr>
+    <tr><td><code>saleInvoiceRecord.txt</code></td><td>Block per transaction:<br><code>2015-11-17 20:33:06.997</code><br><code>1002 SkirtSteak 3 45.0</code><br><code>Total with tax: 47.7</code></td><td>Free-form log; no IDs/customers; floats with rounding drift.</td></tr>
+    <tr><td><code>returnSale.txt</code></td><td>Lines like <code>1001 PlasticCup 2 1.0</code> interspersed with blank lines.</td><td>Unstructured; cannot correlate to original sale/rental reliably.</td></tr>
+    <tr><td><code>couponNumber.txt</code></td><td>List of coupon codes <code>C001</code>...</td><td>No linkage to users or constraints.</td></tr>
+    <tr><td><code>temp*.txt</code></td><td>Used to resume interrupted Sale/Rental/Return sessions (see <code>POSSystem.checkTemp()</code>).</td><td>Ephemeral; risk of stale/partial data.</td></tr>
+  </table>
+
+  <h2>Key Workflows (recovered)</h2>
+  <ul>
+    <li><strong>Login</strong>: <code>POSSystem.logIn()</code> reads employee file → matches username/password → logs to <code>employeeLogfile.txt</code> → routes Admin vs Cashier.</li>
+    <li><strong>Sale</strong>: <code>POS</code> loads items from <code>itemDatabase.txt</code> → add/remove items → apply coupon if in <code>couponNumber.txt</code> → write sale summary to <code>saleInvoiceRecord.txt</code>; inventory decremented.</li>
+    <li><strong>Rental</strong>: <code>POR</code> ties phone number to items in <code>rentalDatabase.txt</code>/<code>userDatabase.txt</code>; writes dates and returned flags; inventory decremented.</li>
+    <li><strong>Return</strong>: <code>POH</code>/<code>ReturnItem</code> mark items as returned in rental DB; updates inventory.</li>
+    <li><strong>Temp recovery</strong>: <code>temp.txt</code> stores type (Sale/Rental/Return) and pending cart to resume after crash.</li>
+  </ul>
+
+  <h2>Code/Data Smells (evidence)</h2>
+  <ul>
+    <li>Plain-text credentials; no hashing or roles beyond string comparison.</li>
+    <li>File-based persistence with ad-hoc delimiters; no schema or constraints; widespread duplication in rental/user databases.</li>
+    <li>Floating-point money math (e.g., <code>8.800000190734863</code>); risk of rounding errors.</li>
+    <li>Tight coupling of UI, business logic, and file I/O; limited separation of concerns.</li>
+    <li>Minimal testing: only <code>EmployeeTest</code> present; no integration tests.</li>
+    <li>Resumption via temp files risks corruption/stale data.</li>
+  </ul>
+
+  <h2>Legacy Architecture (textual)</h2>
+  <p>Monolithic desktop app with direct Swing interfaces calling business logic classes that directly read/write flat files. Patterns claimed (Singleton for <code>Inventory</code>, abstract factory via <code>PointOfSale</code> subclasses) but without clear layering. Data access is embedded in domain classes; no repository layer.</p>
+
+  <h2>Restructured Documentation Plan</h2>
+  <ul>
+    <li>Create diagrams (to be rendered later): legacy context, module/class, data flow.</li>
+    <li>Map legacy components → Django target apps (accounts, inventory, sales/rentals/returns, payments).</li>
+    <li>Define clean data model and migration rules (old text fields → normalized tables with constraints).</li>
+    <li>Port key workflows to user stories/test cases for the new stack.</li>
+  </ul>
+
+  <h2>Inputs for Forward Engineering</h2>
+  <ul>
+    <li>Entities to model: Employee/User (roles), Item, Coupon, Sale, SaleLine, Rental, RentalLine, Return, Payment, AuditLog.</li>
+    <li>Data migration: parse legacy text into staging tables; validate dates/flags; dedupe rental/user records; reconcile inventory quantities.</li>
+    <li>Security: replace plain-text passwords with Django auth; enforce roles; audit log in DB.</li>
+  </ul>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phase 4 – Code Restructure & Architecture Plan</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #111; line-height: 1.45; }
+    h1, h2, h3 { margin-bottom: 6px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; font-size: 14px; vertical-align: top; }
+    th { background: #f0f0f0; text-align: left; }
+    code { background: #f7f7f7; padding: 1px 4px; }
+    .pill { padding: 2px 8px; border-radius: 10px; font-size: 12px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <h1>Phase 4 – Code Restructure & Architecture Plan</h1>
+  <p>Date: 2025-12-06</p>
+  <p>Scope: Define the target Django code structure, layering, and refactoring approach to replace the legacy Java/file-based POS with a maintainable, testable stack. This doc bridges the data model plan (Phase 3) and the implementation roadmap.</p>
+
+  <h2>Goals</h2>
+  <ul>
+    <li>Enforce clear layering (presentation ↔ application/services ↔ domain ↔ data access) with minimal coupling.</li>
+    <li>Codify app boundaries: <code>accounts</code>, <code>inventory</code>, <code>sales</code> (later <code>rentals</code>, <code>payments</code>), shared utilities.</li>
+    <li>Replace ad-hoc file I/O with ORM-backed repositories and explicit services/use-cases.</li>
+    <li>Provide observability (logging/audit), security (authZ/authN), and testing strategy from the outset.</li>
+  </ul>
+
+  <h2>Project Layout (target)</h2>
+  <table>
+    <tr><th>Area</th><th>Path</th><th>Notes</th></tr>
+    <tr><td>Config</td><td><code>backend/config/</code></td><td>Settings split (base/dev/prod), URL routing, WSGI/ASGI; env-driven secrets.</td></tr>
+    <tr><td>Apps</td><td><code>backend/apps/accounts|inventory|sales|rentals|payments/</code></td><td>Each app owns models, admin, services, serializers, views, urls, signals, tasks.</td></tr>
+    <tr><td>Shared</td><td><code>backend/apps/common/</code> (to add)</td><td>Cross-cutting: mixins, validation, enums, money helpers, base services, audit utils.</td></tr>
+    <tr><td>Static/Templates</td><td><code>backend/static/</code>, <code>backend/templates/</code></td><td>Admin extensions, HTMX snippets (if used), emails.</td></tr>
+    <tr><td>ETL</td><td><code>backend/apps/*/management/commands/</code></td><td>Importers for legacy text files into staging/final tables; idempotent, logged.</td></tr>
+    <tr><td>Tests</td><td><code>backend/apps/*/tests/</code></td><td>Unit + integration; fixture factories; API contract tests.</td></tr>
+  </table>
+
+  <h2>Layering & Responsibilities</h2>
+  <table>
+    <tr><th>Layer</th><th>Responsibilities</th><th>Deliverables</th></tr>
+    <tr><td>Presentation</td><td>HTTP endpoints (Django views/DRF or HTMX), forms/serializers, auth checks.</td><td>View functions/class-based views; request validation; response schemas.</td></tr>
+    <tr><td>Application / Services</td><td>Use-cases orchestrating domain + persistence; input/output DTOs; transactions.</td><td>Service classes (e.g., <code>SaleService</code>, <code>InventoryService</code>), command handlers.</td></tr>
+    <tr><td>Domain</td><td>Business rules, aggregates (Sale with lines, Rental with items), invariants.</td><td>Django models with rich methods; value objects for money, status enums.</td></tr>
+    <tr><td>Data Access</td><td>Repositories around ORM queries; staging loaders; bulk operations.</td><td>Query sets/managers; repository helpers; migration seeds.</td></tr>
+    <tr><td>Cross-cutting</td><td>Audit logging, error taxonomy, validation, money/time helpers.</td><td>Utilities and middleware; standardized exceptions.</td></tr>
+  </table>
+
+  <h2>Key Refactors vs Legacy</h2>
+  <ul>
+    <li><strong>Auth</strong>: Replace plain-text employee credentials with Django auth + custom user (<code>accounts.Account</code>) and role-based permissions.</li>
+    <li><strong>Persistence</strong>: Move from text files to PostgreSQL via ORM models; introduce repositories for complex queries.</li>
+    <li><strong>Money handling</strong>: Use <code>Decimal</code> fields or integer cents; avoid float drift.</li>
+    <li><strong>Workflows</strong>: Express Sale/Rental/Return as services with transaction boundaries; log audit events.</li>
+    <li><strong>Observability</strong>: Central audit log table; structured logging; health endpoints per app.</li>
+    <li><strong>Testing</strong>: Replace ad-hoc manual checks with unit + integration tests seeded by fixtures/factories.</li>
+  </ul>
+
+  <h2>Current State (baseline)</h2>
+  <ul>
+    <li>Django project scaffolded; apps <code>accounts</code>, <code>inventory</code>, <code>sales</code> registered with basic models and health URLs.</li>
+    <li>Settings split for base/dev/prod; Postgres defaults with SQLite in dev; custom user configured.</li>
+    <li>Initial migrations applied; static folder created.</li>
+  </ul>
+
+  <h2>Planned Components</h2>
+  <table>
+    <tr><th>Component</th><th>Action</th><th>Notes</th></tr>
+    <tr><td>Accounts</td><td>Add profile fields (staff_code, phone), role choices, audit hooks on login.</td><td>Migrate legacy employee IDs to profiles; enforce password reset on import.</td></tr>
+    <tr><td>Inventory</td><td>Add category, cost, reorder levels; inventory adjustments with reasons.</td><td>Service for stock decrement/increment; integrity checks during sales/rentals.</td></tr>
+    <tr><td>Sales</td><td>Add SaleLine model; coupons; tax calc; payment linkage.</td><td>Service to create sale atomically; emit audit and stock updates.</td></tr>
+    <tr><td>Rentals</td><td>Create app with Rental, RentalItem, Return entities.</td><td>Normalize phone-based rentals; support returns and due dates.</td></tr>
+    <tr><td>Payments</td><td>Create app for payment records (cash/card/reference).</td><td>Supports partial payments and reconciliation.</td></tr>
+    <tr><td>Common</td><td>Money/percent helpers, enums, audit util, base repository/service classes.</td><td>Shared across apps; avoid duplication.</td></tr>
+    <tr><td>ETL</td><td>Management commands to load staging tables from legacy text files.</td><td>Idempotent; emit reconciliation reports.</td></tr>
+  </table>
+
+  <h2>Refactoring Guidelines</h2>
+  <ul>
+    <li>Small, vertical slices: add model → migration → service → view → tests in one PR-sized chunk.</li>
+    <li>Prefer dependency injection via function parameters over globals/singletons; keep services stateless.</li>
+    <li>Use value objects/enums for statuses (sale, rental, return) and money types.</li>
+    <li>Keep database writes transactional per use-case; wrap multi-model updates in <code>atomic()</code>.</li>
+    <li>Centralize validation; avoid duplicating rules across forms/views/services.</li>
+  </ul>
+
+  <h2>Testing Strategy</h2>
+  <ul>
+    <li>Unit tests for services and model methods (factories/fixtures).</li>
+    <li>Integration tests for API/view flows: sale creation, rental open/close, return processing.</li>
+    <li>Data migration tests: staging parsers for each legacy file; reconciliation assertions.</li>
+    <li>Security tests: role-based access (admin vs cashier), auth-required endpoints.</li>
+  </ul>
+
+  <h2>Risks & Mitigations</h2>
+  <ul>
+    <li>Scope creep on features → enforce slice-by-slice backlog with acceptance criteria.</li>
+    <li>Data anomalies → keep raw staging tables, add audit logs for ambiguous records.</li>
+    <li>Performance on bulk import → use bulk_create and batched transactions.</li>
+    <li>Test brittleness → fixture factories over static fixtures; minimize cross-test dependencies.</li>
+  </ul>
+
+  <h2>Immediate Next Actions</h2>
+  <ol>
+    <li>Add <code>apps/common/</code> with money helpers, enums, and audit utilities.</li>
+    <li>Extend models per Phase 3 schema: sale lines, coupons, rentals, payments.</li>
+    <li>Implement service layer for sale creation (totals, tax, coupons, stock decrement) with tests.</li>
+    <li>Bootstrap ETL management commands for staging legacy files into the database.</li>
+    <li>Add API/view endpoints (or HTMX pages) for health, inventory list/detail, sale create.</li>
+  </ol>
+</body>
+</html>

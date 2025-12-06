@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Phase 1 – Inventory Analysis (Legacy POS)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #111; }
+    h1, h2, h3 { margin-bottom: 6px; }
+    table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; font-size: 14px; }
+    th { background: #f0f0f0; text-align: left; }
+    .pill { padding: 2px 8px; border-radius: 10px; font-size: 12px; border: 1px solid #999; }
+  </style>
+</head>
+<body>
+  <h1>Phase 1 – Inventory Analysis</h1>
+  <p>Date: 2025-12-06</p>
+  <p>Scope: Legacy Java desktop POS located at <code>Point-of-Sale-System-master/Point-of-Sale-System-master</code>. Goal is to classify assets, map dependencies, and identify migration implications for reengineering to Django/PostgreSQL.</p>
+
+  <h2>Asset Summary</h2>
+  <table>
+    <tr><th>Category</th><th>Artifacts</th><th>Status</th><th>Notes</th></tr>
+    <tr>
+      <td>Source Code (Java)</td>
+      <td>.java/.class under <code>src/</code> (e.g., POSSystem, PointOfSale, POS/POR/POH, Inventory, Management, ReturnItem, Rental, Employee*, interfaces UI)</td>
+      <td><span class="pill">Active</span></td>
+      <td>Primary logic; duplicated structure: top-level <code>src</code> and nested <code>src/src/bl</code>, <code>src/src/interfaces</code>.</td>
+    </tr>
+    <tr>
+      <td>Tests (Java)</td>
+      <td><code>tests/EmployeeTest.java</code> (others referenced in README not present)</td>
+      <td><span class="pill">Active</span></td>
+      <td>Minimal coverage; likely JUnit-based.</td>
+    </tr>
+    <tr>
+      <td>Data Files (txt)</td>
+      <td><code>Database/</code>: couponNumber, employeeDatabase, employeeLogfile, itemDatabase, rentalDatabase, returnSale, saleInvoiceRecord, temp variants, userDatabase</td>
+      <td><span class="pill">Active</span></td>
+      <td>Flat text storage; temp files appear transient (<code>temp*.txt</code>).</td>
+    </tr>
+    <tr>
+      <td>Build/Config</td>
+      <td><code>build.xml</code>, <code>manifest.mf</code>, <code>.project</code>, <code>.classpath</code>, <code>SGTechnologies.jar</code>, <code>nbproject/</code>, <code>.settings/</code>, <code>gitignore</code></td>
+      <td><span class="pill">Active</span></td>
+      <td>Ant + NetBeans project structure; jar present.</td>
+    </tr>
+    <tr>
+      <td>Documentation</td>
+      <td><code>Documentation/</code> (Inception, Elaboration, Construction, Beta, Final), <code>Developer Manual.docx</code>, <code>SG technologies.docx</code>, <code>Responsibility Matrix.xlsx</code></td>
+      <td><span class="pill">Reusable</span></td>
+      <td>Will be reorganized; diagrams to be extracted/updated.</td>
+    </tr>
+    <tr>
+      <td>Binaries</td>
+      <td>.class files under <code>src/</code>, <code>SGTechnologies.jar</code></td>
+      <td><span class="pill">Obsolete</span></td>
+      <td>Not needed for forward engineering; useful only for reference.</td>
+    </tr>
+  </table>
+
+  <h2>Dependency Map (legacy)</h2>
+  <ul>
+    <li>Runtime: Java SE (Ant-built desktop app).</li>
+    <li>Data access: direct file I/O to text files under <code>Database/</code>.</li>
+    <li>No external libraries detected beyond JDK and JUnit for tests.</li>
+    <li>UI: Java Swing-like interfaces (interface classes named *Interface).</li>
+  </ul>
+
+  <h2>Preliminary Classification</h2>
+  <table>
+    <tr><th>Asset</th><th>Keep</th><th>Retire</th><th>Rationale</th></tr>
+    <tr><td>Business logic (Inventory, POS/POR/POH, Management, ReturnItem, Rental, Employee*)</td><td>Design/logic reference</td><td>Java impl</td><td>Behavioral source for Django rewrite; implementation replaced.</td></tr>
+    <tr><td>Data files (couponNumber, employeeDatabase, itemDatabase, rentalDatabase, returnSale, saleInvoiceRecord, userDatabase)</td><td>Source data</td><td>File format</td><td>Will be migrated to relational schema; text format discarded post-migration.</td></tr>
+    <tr><td>Temp files (temp*.txt)</td><td>-</td><td>Yes</td><td>Ephemeral; ignore for migration unless holding unsynced data.</td></tr>
+    <tr><td>Docs (phase folders, manuals)</td><td>Reference</td><td>-</td><td>Use to reconstruct legacy design; restructure into new report.</td></tr>
+    <tr><td>Ant/NetBeans build</td><td>-</td><td>Yes</td><td>Superseded by Django toolchain.</td></tr>
+    <tr><td>JUnit tests</td><td>Behavior hints</td><td>Java harness</td><td>Port scenarios to Django tests.</td></tr>
+  </table>
+
+  <h2>Risks & Notes (for migration)</h2>
+  <ul>
+    <li>Data integrity: text files may have inconsistent delimiters or missing fields; staging validation needed.</li>
+    <li>Role/auth: employee/user data must be mapped to Django auth with roles (admin/cashier).</li>
+    <li>Temp files: confirm they do not contain pending transactions before discard.</li>
+    <li>Missing tests: only <code>EmployeeTest.java</code> present; limited regression coverage.</li>
+  </ul>
+
+  <h2>Next Steps (Phase 2+ hooks)</h2>
+  <ul>
+    <li>Document restructuring: extract class/module list into diagrams; outline workflows from legacy code.</li>
+    <li>Reverse engineering: parse data file formats; trace POS flows (sale, rental, return, employee mgmt).</li>
+    <li>Data restructuring: draft relational schema mapping from each text file.</li>
+  </ul>
+</body>
+</html>
