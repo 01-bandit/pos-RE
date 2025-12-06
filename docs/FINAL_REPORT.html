@@ -580,6 +580,156 @@ def create_sale(*, cashier, items: list[SaleLineInput], coupon_code=None):
       
       <p><strong>Benefits:</strong> Single transaction boundary, testable without views, reusable across endpoints (API, admin, CLI)</p>
     </div>
+
+    <h3>8.3 Deployment Instructions</h3>
+    
+    <div class="section">
+      <h4>Development Environment Setup</h4>
+      <pre><strong># 1. Clone Repository</strong>
+git clone https://github.com/01-bandit/pos-RE.git
+cd pos-RE
+
+<strong># 2. Create Virtual Environment</strong>
+python -m venv .venv
+.venv\Scripts\activate  # Windows
+source .venv/bin/activate  # Linux/Mac
+
+<strong># 3. Install Dependencies</strong>
+cd backend
+pip install -r requirements.txt
+
+<strong># 4. Configure Environment Variables</strong>
+# Create backend/.env file:
+SECRET_KEY=your-secret-key-here
+DEBUG=True
+DATABASE_URL=sqlite:///db.sqlite3
+
+<strong># 5. Run Migrations</strong>
+python manage.py migrate
+
+<strong># 6. Create Superuser</strong>
+python manage.py createsuperuser
+# Username: admin
+# Password: (choose secure password)
+
+<strong># 7. Seed Sample Data (Optional)</strong>
+python manage.py seed_db
+
+<strong># 8. Run Development Server</strong>
+python manage.py runserver
+# Access: http://localhost:8000/admin/</pre>
+    </div>
+
+    <div class="section">
+      <h4>Production Deployment (PostgreSQL)</h4>
+      <pre><strong># 1. Install PostgreSQL</strong>
+# Windows: Download from postgresql.org
+# Linux: sudo apt-get install postgresql postgresql-contrib
+
+<strong># 2. Create Database</strong>
+psql -U postgres
+CREATE DATABASE pos_system;
+CREATE USER pos_user WITH PASSWORD 'secure_password';
+GRANT ALL PRIVILEGES ON DATABASE pos_system TO pos_user;
+\q
+
+<strong># 3. Update Environment Variables</strong>
+# Update backend/.env:
+SECRET_KEY=generate-new-secret-key  # python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+DEBUG=False
+ALLOWED_HOSTS=yourdomain.com,www.yourdomain.com
+DATABASE_URL=postgresql://pos_user:secure_password@localhost:5432/pos_system
+
+<strong># 4. Install Production Dependencies</strong>
+pip install gunicorn psycopg2-binary
+
+<strong># 5. Collect Static Files</strong>
+python manage.py collectstatic --noinput
+
+<strong># 6. Run Migrations</strong>
+python manage.py migrate
+
+<strong># 7. Start Gunicorn Server</strong>
+gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4
+
+<strong># 8. Configure Nginx (Reverse Proxy)</strong>
+# /etc/nginx/sites-available/pos-system:
+server {
+    listen 80;
+    server_name yourdomain.com;
+    
+    location /static/ {
+        alias /path/to/pos-RE/backend/staticfiles/;
+    }
+    
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+
+<strong># 9. Enable Site and Restart Nginx</strong>
+sudo ln -s /etc/nginx/sites-available/pos-system /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl restart nginx</pre>
+    </div>
+
+    <div class="section">
+      <h4>Running Tests</h4>
+      <pre><strong># Run All Tests</strong>
+python manage.py test apps
+
+<strong># Run Specific App Tests</strong>
+python manage.py test apps.sales
+python manage.py test apps.rentals
+
+<strong># Run with Verbose Output</strong>
+python manage.py test apps --verbosity=2
+
+<strong># Generate Coverage Report</strong>
+pip install coverage
+coverage run --source='.' manage.py test apps
+coverage report
+coverage html  # Generates htmlcov/index.html</pre>
+    </div>
+
+    <div class="section">
+      <h4>Database Management Commands</h4>
+      <pre><strong># Show Migrations Status</strong>
+python manage.py showmigrations
+
+<strong># Create New Migration</strong>
+python manage.py makemigrations
+
+<strong># Apply Migrations</strong>
+python manage.py migrate
+
+<strong># Database Shell</strong>
+python manage.py dbshell
+
+<strong># Backup Database (PostgreSQL)</strong>
+pg_dump -U pos_user pos_system > backup.sql
+
+<strong># Restore Database</strong>
+psql -U pos_user pos_system < backup.sql</pre>
+    </div>
+
+    <div class="highlight">
+      <h4>⚠️ Production Security Checklist</h4>
+      <ul>
+        <li>✓ Set <code>DEBUG=False</code> in production</li>
+        <li>✓ Generate new <code>SECRET_KEY</code> (never use development key)</li>
+        <li>✓ Configure <code>ALLOWED_HOSTS</code> with actual domain</li>
+        <li>✓ Use PostgreSQL (not SQLite) for production</li>
+        <li>✓ Enable HTTPS with SSL certificate (Let's Encrypt)</li>
+        <li>✓ Configure CSRF and CORS settings</li>
+        <li>✓ Set up database backups (daily recommended)</li>
+        <li>✓ Configure logging and monitoring</li>
+        <li>✓ Use environment variables for sensitive data (never commit .env)</li>
+        <li>✓ Restrict database user permissions</li>
+      </ul>
+    </div>
   </div>
 
   <h1 id="architecture">9. Architecture Comparison</h1>
