@@ -1,3 +1,4 @@
+from django.contrib import admin
 from django.urls import path, include
 from django.http import HttpResponse
 
@@ -7,6 +8,7 @@ def healthcheck(_request):
 
 
 urlpatterns = [
+    path("admin/", admin.site.urls),
     path("health/", healthcheck),
     path("accounts/", include("apps.accounts.urls")),
     path("inventory/", include("apps.inventory.urls")),

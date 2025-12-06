@@ -757,6 +757,104 @@ Destroying test database for alias 'default'...</pre>
       <li><strong>Model Tests:</strong> Constraints, validators, business rules</li>
       <li><strong>Test Database:</strong> In-memory SQLite for fast execution</li>
     </ul>
+
+    <h3>11.4 Visual Evidence</h3>
+    
+    <h4>Test Execution Results</h4>
+    <img src="screenshots/TestsResult.png" alt="Test Execution Output" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    
+    <h4>Test Coverage Report</h4>
+    <img src="screenshots/TestCoverage.png" alt="Test Coverage Report" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    
+    <h4>Database Migrations</h4>
+    <img src="screenshots/Migrations.png" alt="Django Migrations List" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    
+    <h4>Database Schema</h4>
+    <img src="screenshots/DBtables.png" alt="Database Tables Schema" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+  </div>
+
+  <h1 id="application-screenshots">11.5 Application Interface Screenshots</h1>
+
+  <div class="section">
+    <h3>Django Admin Interface - Data Management</h3>
+    
+    <h4>Admin Dashboard</h4>
+    <img src="screenshots/adminDashboard.png" alt="Django Admin Dashboard" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Central administration interface showing all registered models across 6 Django apps</em></p>
+
+    <h4>User Accounts Management</h4>
+    <img src="screenshots/AccountsPage.png" alt="User Accounts List" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>User management with role-based access control (Admin, Cashier)</em></p>
+
+    <h4>Inventory Items</h4>
+    <img src="screenshots/Items.png" alt="Inventory Items List" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Item catalog with SKU tracking, pricing, and stock levels</em></p>
+
+    <h4>Sales Transactions</h4>
+    <img src="screenshots/Sales.png" alt="Sales List" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Sales records with invoice numbers, cashier tracking, and total amounts</em></p>
+
+    <h4>Payment Records</h4>
+    <img src="screenshots/Payments.png" alt="Payment Records" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Payment tracking with multiple payment methods (Cash, Credit, Debit)</em></p>
+
+    <h4>Rental System</h4>
+    <img src="screenshots/Rentals.png" alt="Rentals List" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Rental tracking with due dates and status monitoring</em></p>
+
+    <h4>Rental Items Details</h4>
+    <img src="screenshots/RentalItems.png" alt="Rental Items" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Detailed rental item tracking with return status</em></p>
+
+    <h4>Discount Coupons</h4>
+    <img src="screenshots/Coupons.png" alt="Coupons List" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Coupon management with percentage and fixed-amount discounts</em></p>
+
+    <h4>Audit Logs</h4>
+    <img src="screenshots/AuditLogs.png" alt="Audit Logs" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Comprehensive audit trail for all system operations (sales, rentals, auth events)</em></p>
+  </div>
+
+  <h1 id="code-quality">11.6 Code Quality Analysis - SonarQube Comparison</h1>
+
+  <div class="section">
+    <h3>Quality Metrics: Legacy vs Reengineered</h3>
+    
+    <h4>SonarQube Project Overview</h4>
+    <img src="screenshots/Sonarqube-projects.png" alt="SonarQube Projects Comparison" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Side-by-side comparison of legacy Java and reengineered Django projects</em></p>
+
+    <h4>Legacy System Analysis</h4>
+    <img src="screenshots/LegacyOverview.png" alt="Legacy Code Quality Overview" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Legacy Java code showing code smells, bugs, and technical debt</em></p>
+
+    <h4>Legacy Code Issues</h4>
+    <img src="screenshots/LegacyIssues.png" alt="Legacy Code Issues" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Detailed breakdown of maintainability issues, duplications, and complexity problems</em></p>
+
+    <h4>Reengineered System Quality</h4>
+    <img src="screenshots/djangoOverview.png" alt="Django Code Quality Overview" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Reengineered Django code showing improved quality ratings</em></p>
+
+    <h4>Quality Metrics Comparison</h4>
+    <img src="screenshots/djangoMeasures.png" alt="Django Quality Measures" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Detailed metrics showing code quality improvements</em></p>
+
+    <h4>Overall Quality Improvement</h4>
+    <img src="screenshots/comparisonSummary.png" alt="Quality Comparison Summary" style="max-width: 100%; border: 1px solid #ddd; margin: 1rem 0;">
+    <p><em>Summary showing measurable quality improvements across all metrics</em></p>
+
+    <div class="success">
+      <h4>✓ SonarQube Analysis Results</h4>
+      <p><strong>Key Improvements Demonstrated:</strong></p>
+      <ul>
+        <li>Reduced code smells and technical debt</li>
+        <li>Improved maintainability ratings</li>
+        <li>Enhanced code organization and modularity</li>
+        <li>Better adherence to coding standards</li>
+        <li>Elimination of duplicate code patterns</li>
+      </ul>
+    </div>
   </div>
 
   <h1 id="risks">12. Risk Analysis & Mitigation</h1>
